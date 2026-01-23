@@ -1,6 +1,5 @@
 import streamlit as st
 import pandas as pd
-import re
 import random
 from preprocess_data import process_data
 from rating_based_recommendation import get_top_rated_items
@@ -15,14 +14,12 @@ st.set_page_config(
     layout="wide"
 )
 
-# ---------------- LIGHT-THEME CSS ----------------
+# ---------------- STREAMLIT THEME (ENSURE LIGHT MODE) ----------------
 st.markdown("""
 <style>
-/* App background and text */
-body, .main, .block-container, .stApp, .css-18e3th9 {
+/* App background */
+[data-testid="stAppViewContainer"] {
     background-color: #f5f5f5 !important;
-    color: #000000 !important;
-    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
 }
 
 /* Sidebar */
@@ -33,17 +30,17 @@ body, .main, .block-container, .stApp, .css-18e3th9 {
     border-radius: 15px;
 }
 
-/* Inputs and selects */
-div[data-baseweb="select"], div[role="textbox"] input { 
+/* Inputs (selectbox, text_input) */
+.stSelectbox, .stTextInput {
+    background-color: #fff8f0 !important;
+    color: #000000 !important;
     border-radius: 10px !important;
     border: 2px solid #ff6600 !important;
-    background-color: #fff8f0 !important;
-    padding: 8px !important;
-    transition: all 0.3s ease; 
+    padding: 6px 10px !important;
 }
-div[data-baseweb="select"]:hover, div[role="textbox"] input:hover { 
-    border-color: #ff3300 !important; 
-    box-shadow: 0 0 12px rgba(255,102,0,0.5); 
+.stSelectbox:hover, .stTextInput:hover {
+    border-color: #ff3300 !important;
+    box-shadow: 0 0 12px rgba(255,102,0,0.5) !important;
 }
 
 /* Product image box */
@@ -56,16 +53,26 @@ div[data-baseweb="select"]:hover, div[role="textbox"] input:hover {
     border: 2px solid transparent;
 }
 .image-box:hover {
-    transform: scale(1.05); box-shadow: 0 12px 25px rgba(255,102,0,0.7);
-    border: 2px solid #ff6600; background-color: #fff3e6;
+    transform: scale(1.05);
+    box-shadow: 0 12px 25px rgba(255,102,0,0.7);
+    border: 2px solid #ff6600;
+    background-color: #fff3e6;
 }
-.image-box img { max-height: 100%; max-width: 100%; object-fit: contain; }
+.image-box img {
+    max-height: 100%;
+    max-width: 100%;
+    object-fit: contain;
+}
 
-/* Expanders */
-.stExpanderHeader, .stExpander { background-color: #ffffff; color: #000000; }
-
-/* Markdown text */
-.stMarkdown p, .stMarkdown div { color: #000000; }
+/* Expander */
+.stExpanderHeader, .stExpander {
+    background-color: #ffffff !important;
+    color: #000000 !important;
+}
+.stExpanderContent {
+    background-color: #ffffff !important;
+    color: #000000 !important;
+}
 
 /* Scrollbar */
 ::-webkit-scrollbar { width: 8px; }
@@ -118,9 +125,17 @@ def clean_value(val, default="N/A"):
     return str(val)
 
 def generate_description(name, category):
+    """Generate readable description if original is missing or messy."""
     if not category or str(category).lower() == "nan":
         category = "general use"
-    return f"The {name} is a high-quality {category} product designed for excellent performance, perfect for daily use."
+    return f"The {name} is a high-quality {category} product designed for excellent performance, suitable for daily use."
+
+def clean_description(desc, name, category):
+    """Clean messy description text."""
+    if pd.isna(desc) or len(desc) < 5 or ',' in desc:
+        # messy tokenized data -> generate clean description
+        return generate_description(name, category)
+    return str(desc)
 
 def keyword_search(data, search_term, top_n=20):
     search_term = search_term.lower().strip()
@@ -171,20 +186,26 @@ def show_products(results, top_n=20):
                     st.markdown(f'<div class="image-box"><img src="{img_url}"></div>', unsafe_allow_html=True)
                 else:
                     st.markdown('<div class="image-box"><img src="https://via.placeholder.com/300"></div>', unsafe_allow_html=True)
-                
-                name = product.get("Name", "Unknown Product")
+
+                # Clean values
+                name = clean_value(product.get("Name"))
+                brand = clean_value(product.get("Brand"))
+                category = clean_value(product.get("Category"))
+                rating = clean_value(product.get("Rating"))
+                review_count = clean_value(product.get("ReviewCount"))
+                description = clean_description(product.get("Description"), name, category)
+
                 display_name = name[:55] + "..." if len(name) > 55 else name
                 st.write(f"**{display_name}**")
-                st.write(f"Brand: {clean_value(product.get('Brand'))}")
-                st.write(f"⭐ Rating: {clean_value(product.get('Rating'))} | Reviews: {clean_value(product.get('ReviewCount'))}")
+                st.write(f"Brand: {brand}")
+                st.write(f"⭐ Rating: {rating} | Reviews: {review_count}")
                 
                 with st.expander("View Details", expanded=False):
                     st.write(f"**Name:** {name}")
-                    st.write(f"**Brand:** {clean_value(product.get('Brand'))}")
-                    st.write(f"**Category:** {clean_value(product.get('Category'))}")
-                    st.write(f"**Rating:** {clean_value(product.get('Rating'))}")
-                    st.write(f"**Reviews:** {clean_value(product.get('ReviewCount'))}")
-                    description = product.get('Description') or generate_description(name, product.get('Category'))
+                    st.write(f"**Brand:** {brand}")
+                    st.write(f"**Category:** {category}")
+                    st.write(f"**Rating:** {rating}")
+                    st.write(f"**Reviews:** {review_count}")
                     st.write(f"**Description / Purpose:** {description}")
 
 # ---------------- RULE ENGINE ----------------
@@ -213,3 +234,6 @@ else:
 
 st.markdown("---")
 st.caption("💡 Internship Project: E-Commerce | AI Recommendation System")
+
+
+
