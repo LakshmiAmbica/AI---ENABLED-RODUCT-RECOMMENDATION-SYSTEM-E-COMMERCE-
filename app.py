@@ -15,28 +15,59 @@ st.set_page_config(
     layout="wide"
 )
 
-# ---------------- CSS STYLING ----------------
+# ---------------- LIGHT-THEME CSS ----------------
 st.markdown("""
 <style>
-body { background-color: #f5f5f5; color: #000000; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+/* App background and text */
+body, .main, .block-container, .stApp, .css-18e3th9 {
+    background-color: #f5f5f5 !important;
+    color: #000000 !important;
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+}
 
-[data-testid="stSidebar"] { background-color: #ffffff; color: #000000; padding: 15px; border-radius: 15px; }
+/* Sidebar */
+[data-testid="stSidebar"] {
+    background-color: #ffffff !important;
+    color: #000000 !important;
+    padding: 15px;
+    border-radius: 15px;
+}
 
+/* Inputs and selects */
 div[data-baseweb="select"], div[role="textbox"] input { 
-    border-radius: 10px !important; border: 2px solid #ff6600 !important; background-color: #fff8f0 !important; padding: 8px !important; transition: all 0.3s ease; 
+    border-radius: 10px !important;
+    border: 2px solid #ff6600 !important;
+    background-color: #fff8f0 !important;
+    padding: 8px !important;
+    transition: all 0.3s ease; 
 }
-
 div[data-baseweb="select"]:hover, div[role="textbox"] input:hover { 
-    border-color: #ff3300 !important; box-shadow: 0 0 12px rgba(255,102,0,0.5); 
+    border-color: #ff3300 !important; 
+    box-shadow: 0 0 12px rgba(255,102,0,0.5); 
 }
 
-.image-box { height: 260px; width: 100%; display: flex; align-items: center; justify-content: center; overflow: hidden; border-radius: 15px; background-color: #ffffff; margin-bottom: 12px; transition: transform 0.3s ease, box-shadow 0.3s ease, border 0.3s ease; border: 2px solid transparent; }
-.image-box:hover { transform: scale(1.05); box-shadow: 0 12px 25px rgba(255,102,0,0.7); border: 2px solid #ff6600; background-color: #fff3e6; }
+/* Product image box */
+.image-box {
+    height: 260px; width: 100%;
+    display: flex; align-items: center; justify-content: center;
+    overflow: hidden; border-radius: 15px;
+    background-color: #ffffff; margin-bottom: 12px;
+    transition: transform 0.3s ease, box-shadow 0.3s ease, border 0.3s ease;
+    border: 2px solid transparent;
+}
+.image-box:hover {
+    transform: scale(1.05); box-shadow: 0 12px 25px rgba(255,102,0,0.7);
+    border: 2px solid #ff6600; background-color: #fff3e6;
+}
 .image-box img { max-height: 100%; max-width: 100%; object-fit: contain; }
 
+/* Expanders */
 .stExpanderHeader, .stExpander { background-color: #ffffff; color: #000000; }
+
+/* Markdown text */
 .stMarkdown p, .stMarkdown div { color: #000000; }
 
+/* Scrollbar */
 ::-webkit-scrollbar { width: 8px; }
 ::-webkit-scrollbar-thumb { background-color: #888; border-radius: 4px; }
 ::-webkit-scrollbar-thumb:hover { background-color: #555; }
