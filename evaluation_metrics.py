@@ -1,83 +1,93 @@
-#Precision for Content-Based Filtering (Simple Approach)
-#For content-based filtering, precision measures: "Of my top 10 similar items, how many actually belong to the same category/brand as the input item?"
-
+# evaluation_metrics.py
 import pandas as pd
-from preprocess_data import process_data
-
+from sklearn.model_selection import train_test_split
+from sklearn.metrics.pairwise import cosine_similarity
+import numpy as np
 from firebase_utils import get_data_from_firebase
-raw_data = get_data_from_firebase()
-if raw_data is None:
+data = get_data_from_firebase()
+if data is None:
     print("Failed to load data")
     exit()
-data = process_data(raw_data)
 
-from content_based_filtering import content_based_recommendation
+from preprocess_data import process_data
 
-def evaluate_content_based_metrics(data, item_name, top_n=10):
-    print(f"\n=== FULL METRICS: CONTENT-BASED (Top {top_n}) ===")
-    
-    # 1. CHECK ITEM EXISTS
-    item_matches = data[data['Name'] == item_name]
-    if item_matches.empty:
-        print(f"❌ Item '{item_name}' NOT FOUND!")
-        return None
-    
-    item_data = item_matches.iloc[0]
-    item_category = item_data.get('Category', None)
-    item_brand = item_data.get('Brand', 'Unknown')
-    
-    print(f"🎯 Input: '{item_name}'")
-    print(f"   Category: {item_category}, Brand: {item_brand}")
-    
-    # 2. GROUND TRUTH: ALL relevant items in dataset
-    relevant_items = set()
-    if item_category:
-        relevant_items.update(data[data['Category'] == item_category]['Name'].values)
-    relevant_items.update(data[data['Brand'] == item_brand]['Name'].values)
-    total_relevant = len(relevant_items) - 1  # Remove self
-    print(f"📚 Total relevant items in dataset: {total_relevant}")
-    
-    # 3. Get recommendations
-    recs = content_based_recommendation(data, item_name, top_n)
-    if recs.empty:
-        print("❌ No recommendations!")
-        return None
-    
-    recommended_names = set(recs['Name'].values)
-    
-    # 4. Calculate ALL 3 METRICS
-    true_positives = len(recommended_names & relevant_items)
-    
-    precision = true_positives / top_n
-    recall = true_positives / total_relevant if total_relevant > 0 else 0
-    f1 = 2 * (precision * recall) / (precision + recall) if (precision + recall) > 0 else 0
-    
-    # 5. Results
-    print(f"\n📊 METRICS@K={top_n}:")
-    print(f"   Precision: {precision:.3f}  ({true_positives}/{top_n})")
-    print(f"   Recall:    {recall:.3f}  ({true_positives}/{total_relevant})")
-    print(f"   F1-Score:  {f1:.3f}")
-    
-    print(f"\n✅ Matches: {list(recommended_names & relevant_items)[:3]}...")
-    return {'precision': precision, 'recall': recall, 'f1': f1}
+def train_test_split_by_user(data, test_size=0.2):
+    train_data = []
+    test_data = []
 
-# Your main block:
-if __name__ == "__main__":
-    from firebase_utils import get_data_from_firebase
-    # Fetch from Firebase
-    raw_data = get_data_from_firebase()
-    if raw_data is None:
-        print("Failed to load data")
-        exit()
-    data = process_data(raw_data)
-    
-    item_name = data['Name'].iloc[0]  # Guaranteed to exist
-    evaluate_content_based_metrics(data, item_name, top_n=10)
+    for user_id, user_df in data.groupby("ID"):
+        if len(user_df) < 5:
+            continue
+        train, test = train_test_split(user_df, test_size=test_size, random_state=42)
+        train_data.append(train)
+        test_data.append(test)
 
+    return pd.concat(train_data), pd.concat(test_data)
 
-#Your TF-IDF tags work PERFECTLY for similarity (Precision=1.0)
-#But there are 123 total relevant items → You're only finding 8.1% of them
+def get_relevant_items(test_data, user_id):
+    return set(
+        test_data[
+            (test_data["ID"] == user_id) &
+            (test_data["Rating"] >= 4)
+        ]["ProdID"]
+    )
 
-#Real-world use: "Show me 10 similar items"
-#Users care about: Top 10 being perfect (✅ YES!)
-#Users don't care about: Missing 113/123 other items
+def collaborative_filtering_recommendations_ids(data, target_user_id, top_n=10):
+    user_item_matrix = data.pivot_table(
+        index='ID', columns='ProdID', values='Rating', aggfunc='mean'
+    ).fillna(0)
+
+    user_similarity = cosine_similarity(user_item_matrix)
+    target_user_index = user_item_matrix.index.get_loc(target_user_id)
+
+    similar_users = user_similarity[target_user_index].argsort()[::-1][1:]
+    recommended_items = []
+
+    for user_index in similar_users:
+        rated_items = user_item_matrix.iloc[user_index]
+        not_rated = (rated_items > 0) & (user_item_matrix.iloc[target_user_index] == 0)
+        recommended_items.extend(user_item_matrix.columns[not_rated])
+
+    return list(dict.fromkeys(recommended_items))[:top_n]
+
+def precision_recall_at_k(recommended_items, relevant_items):
+    if not recommended_items:
+        return 0.0, 0.0
+
+    recommended_items = set(recommended_items)
+
+    true_positives = recommended_items & relevant_items
+
+    precision = len(true_positives) / len(recommended_items)
+    recall = len(true_positives) / len(relevant_items) if relevant_items else 0.0
+
+    return precision, recall
+
+def evaluate_model(data):
+    train_data, test_data = train_test_split_by_user(data)
+
+    precisions = []
+    recalls = []
+
+    for user_id in test_data["ID"].unique():
+        relevant_items = get_relevant_items(test_data, user_id)
+        if not relevant_items:
+            continue
+
+        recommended_items = collaborative_filtering_recommendations_ids(
+            train_data, user_id, top_n=20
+        )
+
+        precision, recall = precision_recall_at_k(
+            recommended_items, relevant_items
+        )
+
+        precisions.append(precision)
+        recalls.append(recall)
+
+    return np.mean(precisions), np.mean(recalls)
+
+precision, recall = evaluate_model(data)
+
+print(f"Precision@10: {precision:.4f}")
+print(f"Recall@10: {recall:.4f}")
