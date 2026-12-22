@@ -1,7 +1,8 @@
+
 import pandas as pd
 import numpy as np
 
-data = pd.read_csv("clean_data.csv")
+
 
 def process_data(data: pd.DataFrame) -> pd.DataFrame:
     # Replace invalid values with NaN
@@ -33,12 +34,5 @@ def process_data(data: pd.DataFrame) -> pd.DataFrame:
     # Fill text columns
     for col in ['Category', 'Brand', 'Description', 'Tags']:
         data[col] = data[col].fillna('')
-
-    # To remove "|" from image links
-    if 'ImageURL' in data.columns:
-        data['ImageURL'] = data['ImageURL'].astype(str).str.split('|').str[0]
-
-    # ✅ FIXED LINE (no assignment with inplace)
-    data.reset_index(drop=True, inplace=True)
 
     return data
